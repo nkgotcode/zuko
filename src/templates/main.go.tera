@@ -1,0 +1,15 @@
+package main
+
+import "fmt"
+
+// {{ question.title }}
+// Difficulty: {{ difficulty }}
+
+func solve() {
+	// TODO: implement solution
+}
+
+func main() {
+	solve()
+	fmt.Println("Done")
+}

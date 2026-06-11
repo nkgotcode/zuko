@@ -16,7 +16,7 @@ use std::{
 use crate::types::{AppState};
 
 
-pub async fn run_ui(app_state: &mut AppState) ->  Result<(), Box<dyn Error>> {
+pub async fn run_ui(app_state: &mut AppState) ->  Result<Option<String>, Box<dyn Error>> {
      // setup terminal
     enable_raw_mode()?;
     
@@ -26,9 +26,7 @@ pub async fn run_ui(app_state: &mut AppState) ->  Result<(), Box<dyn Error>> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    if let Err(e) = list::run_list_ui(&mut terminal, app_state).await {
-        eprintln!("UI error: {}", e);
-    }
+    let result = list::run_list_ui(&mut terminal, app_state).await;
 
     // Cleanup terminal
     disable_raw_mode()?;
@@ -39,5 +37,5 @@ pub async fn run_ui(app_state: &mut AppState) ->  Result<(), Box<dyn Error>> {
     )?;
     terminal.show_cursor()?;
 
-    Ok(())
+    result
 }

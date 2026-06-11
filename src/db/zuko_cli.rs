@@ -22,7 +22,7 @@ fn validate_difficulty(input: &str) -> Option<&'static str> {
     }
 }
 
-const BASE_QUERY: &str = "SELECT title, title_slug, content, difficulty, topic, hints, example_testcase_list, similar_question_list, next_challenges FROM QuestionList";
+const BASE_QUERY: &str = "SELECT title, titleSlug as title_slug, content, difficulty, topic, hints, exampleTestcaseList as example_testcase_list, similarQuestionList as similar_question_list, nextChallenges as next_challenges FROM QuestionList";
 
 /// JSON existence condition for topic filtering; uses `?1` as the placeholder for the slug.
 const TOPIC_CONDITION: &str =
@@ -71,23 +71,24 @@ pub async fn get_all_questions(
 
 }
 
+/// Fetches a single question by its title slug.
+/// Returns `None` if the question is not found.
 #[allow(dead_code)]
-pub async fn get_question(title_slug: String) -> Result<Question, Box<dyn std::error::Error>> {
+pub async fn get_question(title_slug: String) -> Result<Option<Question>, Box<dyn std::error::Error>> {
     let db = get_zuko_db();
 
-    let mut stmt = db.prepare("SELECT * FROM QuestionList WHERE title_slug = $1").await.unwrap();
+    let mut stmt = db.prepare("SELECT title, titleSlug as title_slug, content, difficulty, topic, hints, exampleTestcaseList as example_testcase_list, similarQuestionList as similar_question_list, nextChallenges as next_challenges FROM QuestionList WHERE titleSlug = $1").await?;
 
+    let row = stmt.query([title_slug]).await?
+        .next().await?;
 
-    let row = stmt.query([title_slug]) .await
-        .unwrap()
-        .next()
-        .await
-        .unwrap()
-        .unwrap();
-
-    let question = de::from_row::<Question>(&row).unwrap();
-
-    Ok(question)
+    match row {
+        Some(row) => {
+            let question = de::from_row::<Question>(&row)?;
+            Ok(Some(question))
+        }
+        None => Ok(None),
+    }
 }
 
 

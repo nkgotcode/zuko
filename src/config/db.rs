@@ -1,2 +1,15 @@
-pub const TURSO_DB_URL: &str = "libsql://zuko-jaymgurav.aws-ap-south-1.turso.io";
-pub const TURSO_DB_TOKEN: &str = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicm8iLCJpYXQiOjE3NTM1NDQ1MzcsImlkIjoiZGE1M2UzZWQtOTY3NS00ZGJhLTlmNDUtNTM0ZDUyNjkzYzgwIiwicmlkIjoiMTE0ZjA5YmItYWRhNC00NjU3LTgyNTEtMGJkMWRkODU5MTgwIn0.JtMWdQzXdEf5b_fYpebUA0ZzLK_tfUQ31NnDRS0xct9FPUHn-P78eLBof8RglZlWcuoR3ZVzc7IfXwJeBSxhDQ";
+use std::env;
+
+/// Returns the Turso database URL from environment variable or default.
+/// Set ZUKO_DB_URL to override the default.
+pub fn get_turso_url() -> String {
+    env::var("ZUKO_DB_URL")
+        .unwrap_or_else(|_| "libsql://zuko-jaymgurav.aws-ap-south-1.turso.io".to_string())
+}
+
+/// Returns the Turso database token from environment variable.
+/// ZUKO_DB_TOKEN must be set — fails fast if missing.
+pub fn get_turso_token() -> String {
+    env::var("ZUKO_DB_TOKEN")
+        .expect("ZUKO_DB_TOKEN must be set or use --token flag")
+}
