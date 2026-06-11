@@ -28,7 +28,7 @@ use crate::config::ui::{
 pub async fn run_list_ui<B: Backend>(
     terminal: &mut Terminal<B>,
     app: &mut AppState,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
     // question list state
     // question list state
     update_question_list(app);
@@ -103,7 +103,7 @@ pub async fn run_list_ui<B: Backend>(
                             }
                         }
                         (KeyCode::Char('c'), KeyModifiers::CONTROL) => {
-                            break;
+                            return Ok(None);
                         }
                         // ctrl + t to toggle topic filter popup
                         (KeyCode::Char('t'), KeyModifiers::CONTROL) => {
@@ -112,6 +112,13 @@ pub async fn run_list_ui<B: Backend>(
                         // ctrl + d to toggle difficulty filter popup
                         (KeyCode::Char('d'), KeyModifiers::CONTROL) => {
                             app.current_screen = CurrentScreen::DifficultyFilter;
+                        }
+                        (KeyCode::Enter, KeyModifiers::NONE) => {
+                            if let Some(&idx) = app.filtered_question_indices.get(app.selected_index) {
+                                if let Some(question) = app.all_questions.get(idx) {
+                                    return Ok(Some(question.title_slug.clone()));
+                                }
+                            }
                         }
                         // implement scroll functionality
                         _ => {}
@@ -203,8 +210,6 @@ pub async fn run_list_ui<B: Backend>(
             }
         }
     }
-
-    Ok(())
 }
 
 // ── Layout helpers ───────────────────────────────────────────────────────────

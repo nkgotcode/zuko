@@ -41,7 +41,13 @@ pub async fn execute(
 
     let mut app_state = AppState::new(questions, topics);
 
-   if let Err(e) = run_ui(&mut app_state).await {
-        eprintln!("Failed to run UI: {}", e);
+   match run_ui(&mut app_state).await {
+        Ok(Some(slug)) => {
+            crate::commands::solve::execute(_context, slug).await;
+        }
+        Ok(None) => {}
+        Err(e) => {
+            eprintln!("Failed to run UI: {}", e);
+        }
     }
 }

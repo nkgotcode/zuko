@@ -8,7 +8,7 @@ mod ui;
 use clap::{Parser, Subcommand};
 use db::{ZUKO_DB, ZUKO_DATABASE};
 use libsql::Builder;
-use config::db::{TURSO_DB_URL, TURSO_DB_TOKEN};
+use config::db::{get_turso_url, get_turso_token};
 use std::fs::create_dir_all;
 
 use crate::config::zuko_context::ZukoContext;
@@ -43,10 +43,17 @@ enum Commands {
 
     /// Sync with the remote zuko database
     Sync,
+
+    /// Scaffold a solution for a specific question
+    Solve {
+        /// The title slug of the question
+        slug: String,
+    },
 }
 
 #[tokio::main]
 async fn main() {
+    dotenvy::dotenv().ok();
     let cli = Cli::parse();
 
     let mut context = ZukoContext::load_or_default();
@@ -61,8 +68,8 @@ async fn main() {
     // initialize zuko db (creates local replica if missing, syncs if it already exists)
     let zuko_db = Builder::new_remote_replica(
         format!("{}", context.cli_dir.join("db/zuko.db").display()).to_string(),
-        TURSO_DB_URL.to_string(), //remote DB connection string
-        TURSO_DB_TOKEN.to_string(), //remote DB encryption string
+        get_turso_url(), //remote DB connection string
+        get_turso_token(), //remote DB encryption string
     )
     .build()
     .await
@@ -81,7 +88,9 @@ async fn main() {
     match &cli.command {
         Commands::Init => {
             // Handle the init command
-            commands::init::execute(&mut context).await;
+            if let Err(e) = commands::init::execute(&mut context).await {
+                eprintln!("Initialization failed: {}", e);
+            }
         }
         Commands::List {
             topic_slug,
@@ -94,6 +103,10 @@ async fn main() {
         Commands::Sync => {
             // Handle the sync command
             commands::sync::execute().await;
+        }
+        Commands::Solve { slug } => {
+            // Handle the solve command
+            commands::solve::execute(&context, slug.clone()).await;
         }
     }
 }
