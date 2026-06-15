@@ -8,8 +8,6 @@ pub fn get_turso_url() -> String {
 }
 
 /// Returns the Turso database token from environment variable.
-/// ZUKO_DB_TOKEN must be set — fails fast if missing.
-pub fn get_turso_token() -> String {
+pub fn get_turso_token() -> Result<String, env::VarError> {
     env::var("ZUKO_DB_TOKEN")
-        .expect("ZUKO_DB_TOKEN must be set or use --token flag")
 }

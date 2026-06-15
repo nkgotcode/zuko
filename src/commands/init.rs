@@ -1,7 +1,8 @@
 use crate::config::zuko_context::ZukoContext;
-use inquire::{Text, Select, Confirm, MultiSelect};
-use crate::types::{DifficultyFilter, Difficulty};
+use crate::types::{Difficulty, DifficultyFilter};
 use anyhow::{Context, Result};
+use inquire::{Confirm, MultiSelect, Select, Text};
+use std::fs::create_dir_all;
 
 /// Interactive setup wizard. Prompts user for preferences and saves config.
 pub async fn execute(context: &mut ZukoContext) -> Result<()> {
@@ -32,10 +33,12 @@ pub async fn execute(context: &mut ZukoContext) -> Result<()> {
         .prompt()
         .context("Failed to prompt for editor")?;
 
-    let preferred_language = MultiSelect::new("🧠 Preferred language?", context.preferred_language_list.clone())
-        .prompt()
-        .context("Failed to prompt for preferred language")?;
-
+    let preferred_language = MultiSelect::new(
+        "🧠 Preferred language?",
+        context.preferred_language_list.clone(),
+    )
+    .prompt()
+    .context("Failed to prompt for preferred language")?;
 
     let options = vec![
         DifficultyFilter::All,
@@ -48,6 +51,11 @@ pub async fn execute(context: &mut ZukoContext) -> Result<()> {
         .prompt()
         .context("Failed to prompt for difficulty mode")?;
 
+    let project_root = std::env::current_dir()
+        .context("Failed to get current directory")?
+        .join(&project_name);
+    create_dir_all(&project_root).context("Failed to create project directory")?;
+
     // Update the context with the gathered information
     context.project_name = project_name;
     context.username = username;
@@ -56,22 +64,20 @@ pub async fn execute(context: &mut ZukoContext) -> Result<()> {
     context.editor_cmd = editor;
     context.preferred_language_list = preferred_language;
     context.difficulty = difficulty_mode;
-    context.project_root = std::env::current_dir().context("Failed to get current directory")?;
+    context.project_root = project_root;
 
-
-    context.save_to_file().context("Failed to save config to file")?;
-
+    context
+        .save_to_file()
+        .context("Failed to save config to file")?;
 
     // if track_progress {
-        // TODO
-        // connect_to_zuko_user_db(
-        //     format!("file://{}", context.project_root.join("/db/zuko_user.db").display())
-        // ).await.expect("Failed to connect to zuko_user.db");
+    // TODO
+    // connect_to_zuko_user_db(
+    //     format!("file://{}", context.project_root.join("/db/zuko_user.db").display())
+    // ).await.expect("Failed to connect to zuko_user.db");
 
     // }
 
-    // sync the zuko database
-    crate::db::sync_zuko_db().await;
     println!("Zuko initialized successfully!");
     Ok(())
 }

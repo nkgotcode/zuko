@@ -2,13 +2,13 @@ mod commands;
 mod config;
 mod db;
 mod types;
-mod utils;
 mod ui;
+mod utils;
 
 use clap::{Parser, Subcommand};
-use db::{ZUKO_DB, ZUKO_DATABASE};
+use config::db::{get_turso_token, get_turso_url};
+use db::{ZUKO_DATABASE, ZUKO_DB};
 use libsql::Builder;
-use config::db::{get_turso_url, get_turso_token};
 use std::fs::create_dir_all;
 
 use crate::config::zuko_context::ZukoContext;
@@ -57,33 +57,12 @@ async fn main() {
     let cli = Cli::parse();
 
     let mut context = ZukoContext::load_or_default();
-
-    // Ensure the db/ subdirectory inside .zuko exists before opening the database
-    let db_dir = context.cli_dir.join("db");
-    if !db_dir.exists() {
-        create_dir_all(&db_dir)
-            .unwrap_or_else(|e| panic!("Failed to create directory {}: {}", db_dir.display(), e));
+    if command_needs_zuko_db(&cli.command) {
+        if let Err(e) = setup_zuko_db(&context).await {
+            eprintln!("Failed to initialize zuko database: {}", e);
+            return;
+        }
     }
-
-    // initialize zuko db (creates local replica if missing, syncs if it already exists)
-    let zuko_db = Builder::new_remote_replica(
-        format!("{}", context.cli_dir.join("db/zuko.db").display()).to_string(),
-        get_turso_url(), //remote DB connection string
-        get_turso_token(), //remote DB encryption string
-    )
-    .build()
-    .await
-    .expect("Failed to build connection to zuko-cli.db");
-
-    let zuko_db_connection = zuko_db.connect().expect("Failed to connect to zuko-cli.db");
-
-    ZUKO_DATABASE
-        .set(zuko_db)
-        .expect("ZUKO_DATABASE already initialized!");
-
-    ZUKO_DB
-        .set(zuko_db_connection)
-        .expect("ZUKO_DB already initialized!");
 
     match &cli.command {
         Commands::Init => {
@@ -98,7 +77,8 @@ async fn main() {
             solved,
         } => {
             // Handle the list command
-            commands::list::execute(&context, topic_slug.clone(), difficulty.clone(), *solved).await;
+            commands::list::execute(&context, topic_slug.clone(), difficulty.clone(), *solved)
+                .await;
         }
         Commands::Sync => {
             // Handle the sync command
@@ -108,5 +88,64 @@ async fn main() {
             // Handle the solve command
             commands::solve::execute(&context, slug.clone()).await;
         }
+    }
+}
+
+fn command_needs_zuko_db(command: &Commands) -> bool {
+    !matches!(command, Commands::Init)
+}
+
+async fn setup_zuko_db(context: &ZukoContext) -> Result<(), String> {
+    let db_dir = context.cli_dir.join("db");
+    if !db_dir.exists() {
+        create_dir_all(&db_dir)
+            .map_err(|e| format!("Failed to create directory {}: {}", db_dir.display(), e))?;
+    }
+
+    // initialize zuko db (creates local replica if missing, syncs if it already exists)
+    let zuko_db = Builder::new_remote_replica(
+        format!("{}", context.cli_dir.join("db/zuko.db").display()).to_string(),
+        get_turso_url(), //remote DB connection string
+        get_turso_token().map_err(|_| "ZUKO_DB_TOKEN must be set".to_string())?, //remote DB encryption string
+    )
+    .build()
+    .await
+    .map_err(|e| format!("Failed to build connection to zuko-cli.db: {}", e))?;
+
+    let zuko_db_connection = zuko_db
+        .connect()
+        .map_err(|e| format!("Failed to connect to zuko-cli.db: {}", e))?;
+
+    ZUKO_DATABASE
+        .set(zuko_db)
+        .map_err(|_| "ZUKO_DATABASE already initialized!".to_string())?;
+
+    ZUKO_DB
+        .set(zuko_db_connection)
+        .map_err(|_| "ZUKO_DB already initialized!".to_string())?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Commands, command_needs_zuko_db};
+
+    #[test]
+    fn init_does_not_need_zuko_db() {
+        assert!(!command_needs_zuko_db(&Commands::Init));
+    }
+
+    #[test]
+    fn data_commands_need_zuko_db() {
+        assert!(command_needs_zuko_db(&Commands::List {
+            topic_slug: None,
+            difficulty: None,
+            solved: false,
+        }));
+        assert!(command_needs_zuko_db(&Commands::Sync));
+        assert!(command_needs_zuko_db(&Commands::Solve {
+            slug: "two-sum".to_string(),
+        }));
     }
 }
